@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { isActiveAdmin } from "@/lib/guard";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
 
@@ -8,7 +9,7 @@ export function OPTIONS(req: Request) {
 
 export async function GET(req: Request) {
   const session = await auth();
-  if (session?.user?.role !== "admin") {
+  if (!session?.user || !(await isActiveAdmin(session.user.id))) {
     return jsonWithCors(req, { error: "Forbidden" }, { status: 403 });
   }
   const submissions = await prisma.verificationSubmission.findMany({

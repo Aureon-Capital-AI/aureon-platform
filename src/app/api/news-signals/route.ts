@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { isActiveAdmin } from "@/lib/guard";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
 import { ingestSignal } from "@/lib/news-ingest";
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   const session = await auth();
-  if (session?.user?.role !== "admin") {
+  if (!session?.user || !(await isActiveAdmin(session.user.id))) {
     return jsonWithCors(req, { error: "Admin only" }, { status: 403 });
   }
   const raw = (await req.json().catch(() => ({}))) as Record<string, unknown>;

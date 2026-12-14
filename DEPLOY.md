@@ -46,6 +46,49 @@ Set these in the container's environment (Coolify → the app service → Enviro
 `.env` is **git-ignored** and is **not** in the repo — set the values above in
 Coolify, not in a committed file.
 
+## Community launch (Phase 1) — extra settings
+
+**Google sign-in.** Create an OAuth client (type "Web application") in
+Aureon's Google Cloud console and set on every container that serves the app:
+
+| Variable             | Value                         |
+| -------------------- | ----------------------------- |
+| `AUTH_GOOGLE_ID`     | the OAuth client ID           |
+| `AUTH_GOOGLE_SECRET` | the OAuth client secret       |
+
+Authorized redirect URI:
+`https://platform.aureoncapitalai.com/api/auth/callback/google`.
+The "Continue with Google" button only appears once both are set.
+
+**Email (password reset).** Any SMTP provider works: AWS SES (SMTP
+credentials), Resend (`smtp.resend.com`), Google Workspace, etc.
+
+| Variable    | Value                                                  |
+| ----------- | ------------------------------------------------------ |
+| `SMTP_HOST` | e.g. `email-smtp.eu-west-1.amazonaws.com`              |
+| `SMTP_PORT` | `587` (default) or `465`                               |
+| `SMTP_USER` | SMTP username                                          |
+| `SMTP_PASS` | SMTP password                                          |
+| `MAIL_FROM` | `Aureon Capital AI <no-reply@aureoncapitalai.com>`     |
+
+Until `SMTP_HOST` and `MAIL_FROM` are set, reset emails are **not sent**; the
+link is written to the server log instead. Admins can always issue a temporary
+password from **Admin → Recent Users → Reset password**.
+
+**Onboarding.** Every member, including existing accounts, goes through
+`/welcome` once on their next sign-in (handle, spaces, guidelines). The
+guidelines and disclaimer text live in `src/lib/community-guidelines.ts`
+(marked DRAFT until approved).
+
+Migrations 12–16 also tidy existing data: handles are lowercased, and handles
+that are invalid or duplicated (the oldest account keeps it) are cleared so
+those members pick a new one at `/welcome`. Posts filed under a community name
+that isn't one of the spaces move to a new "General" space.
+
+**Unfinished sections.** Billing, Markets, News Trading, Trading Journal,
+Backtesting and the AI chat assistant show "Coming soon". Switch each one on in
+`src/lib/launch.ts` when it is ready.
+
 ## Postgres on Coolify
 
 1. In your Coolify project, add a **PostgreSQL** service (one click).
@@ -188,9 +231,12 @@ for the real order call. Nothing touches a real account until you do this.
 
 ## What's real vs. mock
 
-- **Real**: auth (signup/login/logout, sessions, hashed passwords, route
-  protection) and **Watchlists** (create/delete lists, add/remove symbols,
-  persisted per user in Postgres, served via the API with CORS).
-- **Mock**: the rest of the feature content (community posts, news, markets,
-  events, etc.) is still static sample data in `src/lib/*-data.ts`. Watchlists
-  is the template for wiring the rest to the database.
+- **Real (database-backed)**: auth (email/password and Google), onboarding,
+  community spaces, posts, comments, votes, reports and moderation,
+  notifications, watchlists, events, articles and comments, Academy, investor
+  inquiries, AI service requests, admin user management.
+- **Coming soon (hidden behind `src/lib/launch.ts`)**: billing, markets, news
+  trading, trading journal, backtesting, AI chat assistant.
+- **Still sample data (admin-only screens)**: the admin portal's Platform
+  Overview, Recent Activity, Management Cards, Recent AI Projects, Analytics,
+  System Status and Quick Actions panels.

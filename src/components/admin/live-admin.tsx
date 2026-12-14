@@ -23,6 +23,7 @@ type AdminUser = {
   email: string;
   role: string;
   createdAt: string;
+  suspendedAt: string | null;
 };
 
 const STAT_META: { key: keyof Stats; label: string; icon: string }[] = [
@@ -74,6 +75,50 @@ export function LiveAdmin() {
     if (res.ok) {
       const { user } = (await res.json()) as { user: AdminUser };
       setUsers((prev) => prev.map((x) => (x.id === user.id ? user : x)));
+    }
+  }
+
+  async function toggleSuspended(u: AdminUser) {
+    const suspend = !u.suspendedAt;
+    if (
+      suspend &&
+      !window.confirm(
+        `Suspend ${u.name ?? u.email}? They won't be able to sign in, post, comment or vote until you restore them.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(u.id);
+    const res = await apiFetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ suspended: suspend }),
+    });
+    setBusyId(null);
+    if (res.ok) {
+      const { user } = (await res.json()) as { user: AdminUser };
+      setUsers((prev) => prev.map((x) => (x.id === user.id ? user : x)));
+    }
+  }
+
+  async function resetPassword(u: AdminUser) {
+    if (
+      !window.confirm(
+        `Set a new temporary password for ${u.name ?? u.email}? Their current password will stop working.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(u.id);
+    const res = await apiFetch(`/api/admin/users/${u.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ resetPassword: true }),
+    });
+    setBusyId(null);
+    if (res.ok) {
+      const data = (await res.json()) as { temporaryPassword?: string };
+      window.alert(
+        `Temporary password for ${u.email}:\n\n${data.temporaryPassword}\n\nShare it with them privately and ask them to change it in Settings. It won't be shown again.`
+      );
     }
   }
 
@@ -142,8 +187,34 @@ export function LiveAdmin() {
                       >
                         {u.role}
                       </Badge>
+                      {u.suspendedAt ? (
+                        <Badge
+                          variant="outline"
+                          className="ml-1.5 border-destructive/30 bg-destructive/10 text-destructive"
+                        >
+                          suspended
+                        </Badge>
+                      ) : null}
                     </td>
-                    <td className="py-2 text-right">
+                    <td className="space-x-1.5 whitespace-nowrap py-2 text-right">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2.5 text-xs"
+                        disabled={busyId === u.id}
+                        onClick={() => void toggleSuspended(u)}
+                      >
+                        {u.suspendedAt ? "Restore" : "Suspend"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2.5 text-xs"
+                        disabled={busyId === u.id}
+                        onClick={() => void resetPassword(u)}
+                      >
+                        Reset password
+                      </Button>
                       <Button
                         size="sm"
                         variant="outline"

@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
+import { publicName } from "@/lib/user-display";
 
 export function OPTIONS(req: Request) {
   return preflight(req);
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
     select: {
       id: true,
       name: true,
-      email: true,
+      handle: true,
       badge: true,
       bio: true,
       location: true,
@@ -26,7 +27,7 @@ export async function GET(req: Request) {
   });
   const shaped = mentors.map((m) => ({
     id: m.id,
-    name: m.name ?? m.email,
+    name: publicName(m),
     badge: m.badge ?? "Verified Trader",
     bio: m.bio,
     location: m.location,

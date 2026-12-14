@@ -11,8 +11,25 @@ import { CouponsList } from "@/components/billing/coupons-list";
 import { PaymentMethodsList } from "@/components/billing/payment-methods";
 import { AnnualBillingBanner } from "@/components/billing/annual-billing-banner";
 import { billingTabs } from "@/lib/billing-data";
+import { ComingSoon } from "@/components/shared/coming-soon";
+import { COMING_SOON } from "@/lib/launch";
 
 export default function BillingPage() {
+  if (COMING_SOON.billing) {
+    return (
+      <AppShell
+        title="Billing Centre"
+        subtitle="Manage your subscriptions, payments, and billing preferences."
+      >
+        <ComingSoon
+          icon="mdi:credit-card-outline"
+          title="Free during early access"
+          description="Early-access members use Aureon for free. Paid plans and billing open later, and we'll let you know well before anything changes."
+        />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell
       title="Billing Centre"

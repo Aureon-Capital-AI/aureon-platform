@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { isActiveAdmin } from "@/lib/guard";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
 
@@ -15,7 +16,7 @@ export async function GET(
   if (!userId) {
     return jsonWithCors(req, { error: "Unauthorized" }, { status: 401 });
   }
-  const isAdmin = session?.user?.role === "admin";
+  const isAdmin = await isActiveAdmin(session?.user?.id);
   const { id } = await params;
 
   const course = await prisma.course.findUnique({
@@ -63,7 +64,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user?.role !== "admin") {
+  if (!session?.user || !(await isActiveAdmin(session.user.id))) {
     return jsonWithCors(req, { error: "Admin only" }, { status: 403 });
   }
   const { id } = await params;
@@ -86,7 +87,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user?.role !== "admin") {
+  if (!session?.user || !(await isActiveAdmin(session.user.id))) {
     return jsonWithCors(req, { error: "Admin only" }, { status: 403 });
   }
   const { id } = await params;

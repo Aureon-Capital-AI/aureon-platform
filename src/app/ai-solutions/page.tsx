@@ -6,6 +6,8 @@ import { AiChatAssistant } from "@/components/ai-solutions/ai-chat-assistant";
 import { TradingJournal } from "@/components/ai-solutions/trading-journal";
 import { Backtesting } from "@/components/ai-solutions/backtesting";
 import { NewsSignalsView } from "@/components/ai-solutions/news-signals";
+import { ComingSoon } from "@/components/shared/coming-soon";
+import { COMING_SOON } from "@/lib/launch";
 
 const TABS = ["services", "news", "journal", "backtesting"];
 
@@ -39,21 +41,45 @@ export default async function AiSolutionsPage({
 
               <div className="flex flex-col gap-5">
                 <NewRequestForm />
-                <AiChatAssistant />
+                {COMING_SOON.aiAssistant ? null : <AiChatAssistant />}
               </div>
             </div>
           </TabsContent>
 
           <TabsContent value="news" className="mt-4">
-            <NewsSignalsView />
+            {COMING_SOON.newsTrading ? (
+              <ComingSoon
+                icon="mdi:newspaper-variant-outline"
+                title="News Trading"
+                description="Real-time market-moving news, instant alerts and rule-based automated trading are being connected to live feeds and MT5. Coming to early-access members soon."
+              />
+            ) : (
+              <NewsSignalsView />
+            )}
           </TabsContent>
 
           <TabsContent value="journal" className="mt-4">
-            <TradingJournal />
+            {COMING_SOON.journal ? (
+              <ComingSoon
+                icon="mdi:notebook-outline"
+                title="Trading Journal"
+                description="Import your MetaTrader 5 history and get performance stats and an AI coach report. Coming soon."
+              />
+            ) : (
+              <TradingJournal />
+            )}
           </TabsContent>
 
           <TabsContent value="backtesting" className="mt-4">
-            <Backtesting />
+            {COMING_SOON.backtesting ? (
+              <ComingSoon
+                icon="mdi:chart-bell-curve-cumulative"
+                title="Backtesting"
+                description="Test strategies against your own trade history with the AI Trading Coach. Coming soon."
+              />
+            ) : (
+              <Backtesting />
+            )}
           </TabsContent>
         </Tabs>
       </div>

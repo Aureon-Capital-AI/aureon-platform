@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { Icon } from "@iconify/react";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,15 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Auth.js sends failed OAuth sign-ins back here with ?error=...
+  const oauthError = params.get("error");
+  const [error, setError] = useState<string | null>(
+    oauthError === "AccessDenied"
+      ? "We couldn't sign you in with that account."
+      : oauthError
+        ? "Sign-in failed. Please try again."
+        : null
+  );
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -60,9 +69,17 @@ export function LoginForm() {
       </div>
 
       <div>
-        <label className="mb-1.5 block text-xs font-medium text-foreground">
-          Password
-        </label>
+        <div className="mb-1.5 flex items-center justify-between">
+          <label className="block text-xs font-medium text-foreground">
+            Password
+          </label>
+          <Link
+            href="/forgot-password"
+            className="text-xs text-muted-foreground hover:text-primary"
+          >
+            Forgot password?
+          </Link>
+        </div>
         <Input
           type="password"
           autoComplete="current-password"

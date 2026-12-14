@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { Icon } from "@iconify/react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { COMING_SOON } from "@/lib/launch";
 
 export function WelcomeBanner() {
   const { data: session } = useSession();
@@ -45,21 +46,23 @@ export function WelcomeBanner() {
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Link
-              href="/ai-solutions?tab=news"
+              href={COMING_SOON.newsTrading ? "/community" : "/ai-solutions?tab=news"}
               className={cn(buttonVariants({ variant: "default" }), "shadow-md")}
             >
-              Explore News Terminal
+              {COMING_SOON.newsTrading ? "Explore the Community" : "Explore News Terminal"}
             </Link>
-            <Link
-              href="/ai-solutions"
-              className={cn(
-                buttonVariants({ variant: "outline" }),
-                "gap-1.5 border-primary/30 bg-transparent text-white hover:bg-primary/10 hover:text-white"
+            {COMING_SOON.aiAssistant ? null : (
+              <Link
+                href="/ai-solutions"
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  "gap-1.5 border-primary/30 bg-transparent text-white hover:bg-primary/10 hover:text-white"
               )}
             >
               <Icon icon="mdi:creation" className="size-4" />
               Ask AI Assistant
             </Link>
+            )}
           </div>
         </div>
 

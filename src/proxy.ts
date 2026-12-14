@@ -4,7 +4,8 @@ import { authConfig } from "@/auth.config";
 // Lightweight instance — no DB/bcrypt. Only reads the JWT session to gate routes.
 const { auth } = NextAuth(authConfig);
 
-const PUBLIC_ROUTES = ["/login", "/signup"];
+const PUBLIC_ROUTES = ["/login", "/signup", "/forgot-password", "/reset-password"];
+const WELCOME = "/welcome";
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
@@ -27,6 +28,11 @@ export default auth((req) => {
       url.searchParams.set("callbackUrl", pathname);
     }
     return Response.redirect(url);
+  }
+
+  // New members finish onboarding (handle, spaces, guidelines) first.
+  if (req.auth?.user?.onboarded === false && pathname !== WELCOME) {
+    return Response.redirect(new URL(WELCOME, req.nextUrl));
   }
 });
 

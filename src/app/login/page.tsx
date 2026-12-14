@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
+import { GoogleButton } from "@/components/auth/google-button";
+import { googleEnabled } from "@/auth";
 
 export default function LoginPage() {
   return (
@@ -18,6 +20,7 @@ export default function LoginPage() {
       }
     >
       <Suspense fallback={<div className="h-52" />}>
+        {googleEnabled() ? <GoogleButton /> : null}
         <LoginForm />
       </Suspense>
     </AuthShell>

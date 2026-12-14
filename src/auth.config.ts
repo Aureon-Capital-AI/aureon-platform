@@ -43,6 +43,7 @@ export const authConfig = {
       if (user) {
         token.id = user.id;
         token.role = user.role ?? "member";
+        token.onboarded = user.onboarded ?? false;
       }
       return token;
     },
@@ -51,6 +52,8 @@ export const authConfig = {
         session.user.id = typeof token.id === "string" ? token.id : "";
         session.user.role =
           typeof token.role === "string" ? token.role : "member";
+        // Tokens from before onboarding existed carry no flag: treat as done.
+        session.user.onboarded = token.onboarded !== false;
       }
       return session;
     },

@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
+import { publicName } from "@/lib/user-display";
 
 export function OPTIONS(req: Request) {
   return preflight(req);
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
     orderBy: { startsAt: "asc" },
     take: 100,
     include: {
-      organizer: { select: { id: true, name: true, email: true } },
+      organizer: { select: { id: true, name: true, handle: true } },
       _count: { select: { tickets: true } },
       tickets: { where: { userId }, select: { id: true } },
     },
@@ -32,7 +33,7 @@ export async function GET(req: Request) {
     startsAt: e.startsAt,
     price: e.price,
     capacity: e.capacity,
-    organizer: e.organizer.name ?? e.organizer.email,
+    organizer: publicName(e.organizer),
     attendees: e._count.tickets,
     registered: e.tickets.length > 0,
     mine: e.organizer.id === userId,
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
       capacity,
     },
     include: {
-      organizer: { select: { id: true, name: true, email: true } },
+      organizer: { select: { id: true, name: true, handle: true } },
     },
   });
 
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
         startsAt: created.startsAt,
         price: created.price,
         capacity: created.capacity,
-        organizer: created.organizer.name ?? created.organizer.email,
+        organizer: publicName(created.organizer),
         attendees: 0,
         registered: false,
         mine: true,

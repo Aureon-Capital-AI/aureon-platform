@@ -1,7 +1,7 @@
-import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
 import { notify } from "@/lib/notify";
+import { requireActiveMember } from "@/lib/guard";
 
 export function OPTIONS(req: Request) {
   return preflight(req);
@@ -12,11 +12,9 @@ export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return jsonWithCors(req, { error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireActiveMember(req);
+  if (member instanceof Response) return member;
+  const userId = member.id;
   const { id: postId } = await params;
 
   const post = await prisma.post.findUnique({ where: { id: postId } });
@@ -32,7 +30,7 @@ export async function POST(
     await prisma.postVote.delete({ where: { id: existing.id } });
   } else {
     await prisma.postVote.create({ data: { postId, userId } });
-    const actorName = session.user.name ?? session.user.email ?? "Someone";
+    const actorName = member.name ?? "Someone";
     await notify({
       userId: post.userId,
       actorId: userId,

@@ -18,11 +18,18 @@ model User {
   image         String?
   passwordHash  String?
   role          String            @default("member")
-  handle        String?
+  handle        String?           @unique
   bio           String?
   location      String?
   verified      Boolean           @default(false)
   badge         String?
+  // Set when the member finishes first-login onboarding (handle, spaces,
+  // guidelines). Null sends them to /welcome.
+  onboardedAt          DateTime?
+  guidelinesAcceptedAt DateTime?
+  // Suspended members can't sign in, post, comment or vote.
+  suspendedAt          DateTime?
+  suspendReason        String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
   accounts      Account[]
@@ -45,6 +52,71 @@ model User {
   tradeOrders   TradeOrder[]
   coursesAuthored Course[]        @relation("courseAuthor")
   lessonProgress LessonProgress[]
+  spaceMemberships SpaceMember[]
+  reportsFiled     Report[]      @relation("reporter")
+  reportsResolved  Report[]      @relation("resolver")
+  passwordResets   PasswordResetToken[]
+}
+
+// One-time password reset link. Only a SHA-256 hash of the token is stored.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// A member's report of a post or comment, reviewed by admins.
+model Report {
+  id           String    @id @default(cuid())
+  reporterId   String
+  postId       String?
+  commentId    String?
+  reason       String
+  status       String    @default("open") // open | removed | dismissed
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  reporter     User      @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy   User?     @relation("resolver", fields: [resolvedById], references: [id])
+  post         Post?     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment      Comment?  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
+
+// A community space (e.g. Forex, Crypto). Posts reference it by `key`.
+// Admins create, rename and archive spaces; archived spaces accept no posts.
+model Space {
+  id          String        @id @default(cuid())
+  key         String        @unique // url-safe slug, stored on Post.communityKey
+  name        String
+  description String?
+  icon        String        @default("mdi:forum-outline")
+  tone        String        @default("primary")
+  sortOrder   Int           @default(0)
+  archived    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  members     SpaceMember[]
+
+  @@index([archived, sortOrder])
+}
+
+model SpaceMember {
+  id       String   @id @default(cuid())
+  spaceId  String
+  userId   String
+  joinedAt DateTime @default(now())
+  space    Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([spaceId, userId])
+  @@index([userId])
 }
 
 // A video course in the trading Academy. Lessons hold direct video URLs
@@ -254,6 +326,7 @@ model Post {
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   comments     Comment[]
   votes        PostVote[]
+  reports      Report[]
 
   @@index([communityKey, createdAt])
   @@index([userId])
@@ -267,6 +340,7 @@ model Comment {
   createdAt DateTime @default(now())
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports   Report[]
 
   @@index([postId])
 }
