@@ -47,7 +47,7 @@ type Dashboard = {
     currency: string;
     createdAt: string;
   } | null;
-  communities: { key: string; posts: number }[];
+  communities: { key: string; name: string; posts: number }[];
 };
 
 function timeAgo(iso: string) {
@@ -271,8 +271,8 @@ export function DashboardView() {
                   key={c.key}
                   className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
                 >
-                  <span className="text-sm font-medium capitalize text-foreground">
-                    {c.key}
+                  <span className="text-sm font-medium text-foreground">
+                    {c.name}
                   </span>
                   <Badge variant="outline" className="text-[11px]">
                     {c.posts} {c.posts === 1 ? "post" : "posts"}
@@ -283,8 +283,8 @@ export function DashboardView() {
           ) : (
             <Empty
               icon="mdi:account-group-outline"
-              text="You haven't posted in any community yet."
-              cta={{ href: "/community", label: "Join the conversation" }}
+              text="You haven't joined any spaces yet."
+              cta={{ href: "/community", label: "Browse spaces" }}
             />
           )}
         </SectionCard>

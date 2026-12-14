@@ -6,6 +6,7 @@ import { signOut, useSession } from "next-auth/react";
 import { Icon } from "@iconify/react";
 import { Logo } from "./logo";
 import { primaryNav, secondaryNav } from "@/lib/nav";
+import { COMING_SOON, COMING_SOON_HREFS } from "@/lib/launch";
 import { cn } from "@/lib/utils";
 import { initialsOf, roleLabel } from "@/lib/user-display";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -43,6 +44,11 @@ function NavLink({
     >
       <Icon icon={icon} className="size-4 shrink-0" />
       <span className="truncate">{label}</span>
+      {COMING_SOON_HREFS.has(href) ? (
+        <span className="ml-auto rounded-full bg-secondary px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+          Soon
+        </span>
+      ) : null}
     </Link>
   );
 }
@@ -90,21 +96,23 @@ export function SidebarContent() {
       </nav>
 
       <div className="space-y-3 p-3">
-        <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent p-4">
-          <Icon icon="mdi:crown-outline" className="size-5 text-gold" />
-          <p className="mt-2 text-sm font-semibold text-foreground">
-            Upgrade to Pro
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Unlock premium tools, AI insights, and more.
-          </p>
-          <Link
-            href="/billing"
-            className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
-          >
-            Upgrade Now
-          </Link>
-        </div>
+        {COMING_SOON.billing ? null : (
+          <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/15 via-primary/5 to-transparent p-4">
+            <Icon icon="mdi:crown-outline" className="size-5 text-gold" />
+            <p className="mt-2 text-sm font-semibold text-foreground">
+              Upgrade to Pro
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Unlock premium tools, AI insights, and more.
+            </p>
+            <Link
+              href="/billing"
+              className={cn(buttonVariants({ size: "sm" }), "mt-3 w-full")}
+            >
+              Upgrade Now
+            </Link>
+          </div>
+        )}
 
         <div className="flex items-center gap-2.5 rounded-lg border border-sidebar-border p-2.5">
           <Link href="/profile" className="min-w-0 flex-1">

@@ -5,11 +5,13 @@ declare module "next-auth" {
     user: {
       id: string;
       role: string;
+      onboarded: boolean;
     } & DefaultSession["user"];
   }
 
   interface User {
     role?: string;
+    onboarded?: boolean;
   }
 }
 
@@ -17,5 +19,7 @@ declare module "next-auth/jwt" {
   interface JWT {
     id?: string;
     role?: string;
+    /** false = must finish /welcome. Missing on tokens issued before onboarding existed. */
+    onboarded?: boolean;
   }
 }

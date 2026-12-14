@@ -1,6 +1,9 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
+import { publicName } from "@/lib/user-display";
+import { findActiveSpace } from "@/lib/spaces";
+import { rateLimited, requireActiveMember, isActiveAdmin } from "@/lib/guard";
 
 export function OPTIONS(req: Request) {
   return preflight(req);
@@ -15,13 +18,25 @@ export async function GET(req: Request) {
 
   const { searchParams } = new URL(req.url);
   const community = searchParams.get("community");
+  // ?sort=trending: the past week's posts ranked by votes, then comments.
+  const trending = searchParams.get("sort") === "trending";
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
   const posts = await prisma.post.findMany({
-    where: community ? { communityKey: community } : undefined,
-    orderBy: { createdAt: "desc" },
-    take: 50,
+    where: {
+      ...(community ? { communityKey: community } : {}),
+      ...(trending ? { createdAt: { gte: weekAgo } } : {}),
+    },
+    orderBy: trending
+      ? [
+          { votes: { _count: "desc" } },
+          { comments: { _count: "desc" } },
+          { createdAt: "desc" },
+        ]
+      : { createdAt: "desc" },
+    take: trending ? 5 : 50,
     include: {
-      user: { select: { id: true, name: true, email: true } },
+      user: { select: { id: true, name: true, handle: true } },
       _count: { select: { votes: true, comments: true } },
       votes: { where: { userId }, select: { id: true } },
     },
@@ -33,7 +48,7 @@ export async function GET(req: Request) {
     title: p.title,
     body: p.body,
     createdAt: p.createdAt,
-    author: p.user.name ?? p.user.email,
+    author: publicName(p.user),
     authorId: p.user.id,
     votes: p._count.votes,
     comments: p._count.comments,
@@ -41,15 +56,17 @@ export async function GET(req: Request) {
     mine: p.user.id === userId,
   }));
 
-  return jsonWithCors(req, { posts: shaped });
+  // Admins see moderation controls (delete any post/comment).
+  return jsonWithCors(req, {
+    posts: shaped,
+    canModerate: await isActiveAdmin(session.user.id),
+  });
 }
 
 export async function POST(req: Request) {
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) {
-    return jsonWithCors(req, { error: "Unauthorized" }, { status: 401 });
-  }
+  const member = await requireActiveMember(req);
+  if (member instanceof Response) return member;
+  const userId = member.id;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const communityKey =
@@ -65,15 +82,27 @@ export async function POST(req: Request) {
     );
   }
 
+  const space = await findActiveSpace(communityKey);
+  if (!space) {
+    return jsonWithCors(
+      req,
+      { error: "That space doesn't exist or is closed to new posts." },
+      { status: 400 }
+    );
+  }
+
+  const limited = await rateLimited(req, member, "post");
+  if (limited) return limited;
+
   const created = await prisma.post.create({
     data: {
       userId,
-      communityKey: communityKey.slice(0, 40),
+      communityKey: space.key,
       title: title.slice(0, 160),
       body: text.slice(0, 4000),
     },
     include: {
-      user: { select: { id: true, name: true, email: true } },
+      user: { select: { id: true, name: true, handle: true } },
     },
   });
 
@@ -86,7 +115,7 @@ export async function POST(req: Request) {
         title: created.title,
         body: created.body,
         createdAt: created.createdAt,
-        author: created.user.name ?? created.user.email,
+        author: publicName(created.user),
         authorId: created.user.id,
         votes: 0,
         comments: 0,

@@ -72,6 +72,7 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
   const [language, setLanguage] = useState("English");
   const [savingAccount, setSavingAccount] = useState(false);
   const [savedAccount, setSavedAccount] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
 
   const [curPw, setCurPw] = useState("");
   const [newPw, setNewPw] = useState("");
@@ -160,7 +161,8 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
   async function saveAccount() {
     setSavingAccount(true);
     setSavedAccount(false);
-    await Promise.all([
+    setAccountError(null);
+    const [profileRes] = await Promise.all([
       apiFetch("/api/profile", {
         method: "PATCH",
         body: JSON.stringify({ name, handle: username, bio }),
@@ -174,6 +176,13 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
     ]);
     setPrefs((p) => ({ ...p, timezone, language }));
     setSavingAccount(false);
+    if (!profileRes.ok) {
+      const data = (await profileRes.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      setAccountError(data.error ?? "Could not save your profile.");
+      return;
+    }
     setSavedAccount(true);
   }
 
@@ -270,7 +279,10 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
                 className={cn(selectClass, "mt-4 resize-none")}
               />
             </Field>
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex items-center justify-end gap-3">
+              {accountError ? (
+                <p className="text-xs text-destructive">{accountError}</p>
+              ) : null}
               <Button
                 size="sm"
                 onClick={() => void saveAccount()}

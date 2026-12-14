@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
+import { handleError, isHandleConflict, normalizeHandle } from "@/lib/handles";
 
 const SELECT = {
   id: true,
@@ -52,7 +53,25 @@ export async function PATCH(req: Request) {
     data.name = body.name.trim().slice(0, 80);
   }
   if (typeof body.handle === "string") {
-    data.handle = body.handle.trim().slice(0, 40) || null;
+    const handle = normalizeHandle(body.handle);
+    const current = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { handle: true },
+    });
+    // Only validate when the handle actually changes, so saving other fields
+    // never fails because of an existing handle.
+    const unchanged =
+      body.handle === (current?.handle ?? "") ||
+      handle === normalizeHandle(current?.handle ?? "");
+    if (!unchanged) {
+      if (handle) {
+        const problem = await handleError(handle, userId);
+        if (problem) {
+          return jsonWithCors(req, { error: problem }, { status: 400 });
+        }
+      }
+      data.handle = handle || null;
+    }
   }
   if (typeof body.bio === "string") {
     data.bio = body.bio.trim().slice(0, 500) || null;
@@ -61,10 +80,22 @@ export async function PATCH(req: Request) {
     data.location = body.location.trim().slice(0, 80) || null;
   }
 
-  const profile = await prisma.user.update({
-    where: { id: userId },
-    data,
-    select: SELECT,
-  });
-  return jsonWithCors(req, { profile });
+  try {
+    const profile = await prisma.user.update({
+      where: { id: userId },
+      data,
+      select: SELECT,
+    });
+    return jsonWithCors(req, { profile });
+  } catch (err) {
+    // Someone else claimed the handle between our check and the write.
+    if (isHandleConflict(err)) {
+      return jsonWithCors(
+        req,
+        { error: "That handle is already taken." },
+        { status: 400 }
+      );
+    }
+    throw err;
+  }
 }

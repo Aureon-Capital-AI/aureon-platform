@@ -16,3 +16,14 @@ export function roleLabel(role?: string | null): string {
   if (!role) return "Member";
   return role.charAt(0).toUpperCase() + role.slice(1);
 }
+
+/**
+ * The name other members see. Never falls back to an email address, so
+ * members' emails aren't exposed in public feeds.
+ */
+export function publicName(user: {
+  name?: string | null;
+  handle?: string | null;
+}): string {
+  return user.name?.trim() || (user.handle ? `@${user.handle}` : "Member");
+}

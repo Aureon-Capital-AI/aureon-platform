@@ -3,8 +3,22 @@ import { IndicesStrip } from "@/components/markets/indices-strip";
 import { MarketTable } from "@/components/markets/market-table";
 import { TopMovers } from "@/components/markets/top-movers";
 import { HeatMap } from "@/components/markets/heat-map";
+import { ComingSoon } from "@/components/shared/coming-soon";
+import { COMING_SOON } from "@/lib/launch";
 
 export default function MarketsPage() {
+  if (COMING_SOON.markets) {
+    return (
+      <AppShell title="Markets" subtitle="Live prices across forex, crypto, stocks, and commodities.">
+        <ComingSoon
+          icon="mdi:chart-timeline-variant"
+          title="Live markets"
+          description="Live prices, top movers and heat maps arrive once our market data feeds are connected."
+        />
+      </AppShell>
+    );
+  }
+
   return (
     <AppShell
       title="Markets"

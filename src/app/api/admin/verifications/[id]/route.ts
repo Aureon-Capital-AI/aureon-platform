@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { isActiveAdmin } from "@/lib/guard";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
 import { notify } from "@/lib/notify";
@@ -14,7 +15,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await auth();
-  if (session?.user?.role !== "admin") {
+  if (!session?.user || !(await isActiveAdmin(session.user.id))) {
     return jsonWithCors(req, { error: "Forbidden" }, { status: 403 });
   }
 

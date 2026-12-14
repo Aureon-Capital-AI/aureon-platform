@@ -8,7 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api";
 import { dicebearAvatar } from "@/lib/images";
-import { categories } from "@/lib/community-data";
+import { useSpaces, type Space } from "./use-spaces";
+import { ReportButton } from "./report-button";
 import { cn } from "@/lib/utils";
 
 type Post = {
@@ -45,14 +46,26 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString();
 }
 
-export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
+export function LiveFeed({
+  filterCommunity,
+  spaces: spacesProp,
+}: {
+  filterCommunity?: string;
+  /** Spaces from a parent that already loaded them; fetched here otherwise. */
+  spaces?: Space[];
+}) {
+  const own = useSpaces({ enabled: !spacesProp });
+  const spaces = spacesProp ?? own.spaces;
+  const spaceName = (key: string) =>
+    spaces.find((s) => s.key === key)?.name ?? key;
+
   const [posts, setPosts] = useState<Post[]>([]);
+  const [canModerate, setCanModerate] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
-  const [community, setCommunity] = useState<string>(
-    filterCommunity ?? categories[0].name
-  );
+  const [community, setCommunity] = useState<string>(filterCommunity ?? "");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [posting, setPosting] = useState(false);
@@ -73,8 +86,12 @@ export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
         : "/api/posts";
       const res = await apiFetch(url);
       if (res.ok) {
-        const data = (await res.json()) as { posts: Post[] };
+        const data = (await res.json()) as {
+          posts: Post[];
+          canModerate?: boolean;
+        };
         setPosts(data.posts);
+        setCanModerate(Boolean(data.canModerate));
       }
     } finally {
       setLoading(false);
@@ -89,20 +106,25 @@ export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
 
   async function createPost(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim() || !body.trim()) return;
+    const communityKey = community || spaces[0]?.key;
+    if (!title.trim() || !body.trim() || !communityKey) return;
     setPosting(true);
+    setError(null);
     const res = await apiFetch("/api/posts", {
       method: "POST",
-      body: JSON.stringify({ communityKey: community, title, body }),
+      body: JSON.stringify({ communityKey, title, body }),
     });
     setPosting(false);
-    if (res.ok) {
-      const { post } = (await res.json()) as { post: Post };
-      setPosts((prev) => [post, ...prev]);
-      setTitle("");
-      setBody("");
-      setShowForm(false);
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setError(data.error ?? "Could not publish your post.");
+      return;
     }
+    const { post } = (await res.json()) as { post: Post };
+    setPosts((prev) => [post, ...prev]);
+    setTitle("");
+    setBody("");
+    setShowForm(false);
   }
 
   async function toggleVote(post: Post) {
@@ -130,9 +152,12 @@ export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
     }
   }
 
-  async function deletePost(id: string) {
-    setPosts((prev) => prev.filter((p) => p.id !== id));
-    await apiFetch(`/api/posts/${id}`, { method: "DELETE" });
+  async function deletePost(post: Post) {
+    if (!post.mine && !window.confirm("Delete this member's post as a moderator?")) {
+      return;
+    }
+    setPosts((prev) => prev.filter((p) => p.id !== post.id));
+    await apiFetch(`/api/posts/${post.id}`, { method: "DELETE" });
   }
 
   return (
@@ -152,13 +177,21 @@ export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
           onSubmit={createPost}
           className="mb-4 space-y-2.5 rounded-lg border border-border p-3"
         >
+          {error ? (
+            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              {error}
+            </p>
+          ) : null}
           <select
             className={selectClass}
-            value={community}
+            value={community || spaces[0]?.key || ""}
             onChange={(e) => setCommunity(e.target.value)}
+            aria-label="Space"
           >
-            {categories.map((c) => (
-              <option key={c.name}>{c.name}</option>
+            {spaces.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.name}
+              </option>
             ))}
           </select>
           <Input
@@ -200,8 +233,10 @@ export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
             <PostRow
               key={p.id}
               post={p}
+              spaceName={spaceName(p.communityKey)}
+              canModerate={canModerate}
               onVote={() => void toggleVote(p)}
-              onDelete={() => void deletePost(p.id)}
+              onDelete={() => void deletePost(p)}
             />
           ))}
         </ul>
@@ -212,10 +247,14 @@ export function LiveFeed({ filterCommunity }: { filterCommunity?: string }) {
 
 function PostRow({
   post,
+  spaceName,
+  canModerate,
   onVote,
   onDelete,
 }: {
   post: Post;
+  spaceName: string;
+  canModerate: boolean;
   onVote: () => void;
   onDelete: () => void;
 }) {
@@ -224,6 +263,7 @@ function PostRow({
   const [loaded, setLoaded] = useState(false);
   const [text, setText] = useState("");
   const [count, setCount] = useState(post.comments);
+  const [commentError, setCommentError] = useState<string | null>(null);
 
   async function toggleComments() {
     const next = !open;
@@ -241,16 +281,29 @@ function PostRow({
   async function addComment(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
+    setCommentError(null);
     const res = await apiFetch(`/api/posts/${post.id}/comments`, {
       method: "POST",
       body: JSON.stringify({ body: text }),
     });
-    if (res.ok) {
-      const { comment } = (await res.json()) as { comment: Comment };
-      setComments((prev) => [...prev, comment]);
-      setCount((c) => c + 1);
-      setText("");
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      setCommentError(data.error ?? "Could not add your comment.");
+      return;
     }
+    const { comment } = (await res.json()) as { comment: Comment };
+    setComments((prev) => [...prev, comment]);
+    setCount((c) => c + 1);
+    setText("");
+  }
+
+  async function deleteComment(c: Comment) {
+    if (!c.mine && !window.confirm("Delete this member's comment as a moderator?")) {
+      return;
+    }
+    setComments((prev) => prev.filter((x) => x.id !== c.id));
+    setCount((n) => n - 1);
+    await apiFetch(`/api/comments/${c.id}`, { method: "DELETE" });
   }
 
   return (
@@ -269,21 +322,25 @@ function PostRow({
               variant="outline"
               className="border-primary/30 bg-primary/10 text-[11px] text-primary"
             >
-              {post.communityKey}
+              {spaceName}
             </Badge>
             <span className="text-xs text-muted-foreground">
               {timeAgo(post.createdAt)}
             </span>
-            {post.mine ? (
-              <button
-                type="button"
-                aria-label="Delete post"
-                onClick={onDelete}
-                className="ml-auto text-muted-foreground hover:text-bear"
-              >
-                <Icon icon="mdi:delete-outline" className="size-4" />
-              </button>
-            ) : null}
+            <span className="ml-auto flex items-center gap-2">
+              {!post.mine ? <ReportButton target={{ postId: post.id }} /> : null}
+              {post.mine || canModerate ? (
+                <button
+                  type="button"
+                  aria-label="Delete post"
+                  title={post.mine ? "Delete" : "Delete (moderator)"}
+                  onClick={onDelete}
+                  className="text-muted-foreground hover:text-bear"
+                >
+                  <Icon icon="mdi:delete-outline" className="size-4" />
+                </button>
+              ) : null}
+            </span>
           </div>
           <p className="mt-1.5 text-sm font-semibold text-foreground">
             {post.title}
@@ -331,7 +388,7 @@ function PostRow({
                       {c.author.slice(0, 2)}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs">
                       <span className="font-medium text-foreground">
                         {c.author}
@@ -342,12 +399,30 @@ function PostRow({
                     </p>
                     <p className="text-xs text-foreground/90">{c.body}</p>
                   </div>
+                  <span className="flex shrink-0 items-center gap-2">
+                    {!c.mine ? (
+                      <ReportButton target={{ commentId: c.id }} />
+                    ) : null}
+                    {c.mine || canModerate ? (
+                      <button
+                        type="button"
+                        aria-label="Delete comment"
+                        onClick={() => void deleteComment(c)}
+                        className="text-muted-foreground hover:text-bear"
+                      >
+                        <Icon icon="mdi:delete-outline" className="size-3.5" />
+                      </button>
+                    ) : null}
+                  </span>
                 </div>
               ))}
               {loaded && comments.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
                   No comments yet.
                 </p>
+              ) : null}
+              {commentError ? (
+                <p className="text-xs text-destructive">{commentError}</p>
               ) : null}
               <form onSubmit={addComment} className="flex gap-2 pt-1">
                 <Input

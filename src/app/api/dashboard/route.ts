@@ -27,6 +27,7 @@ export async function GET(req: Request) {
     notifications,
     investor,
     communityGroups,
+    joinedSpaces,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -78,6 +79,11 @@ export async function GET(req: Request) {
       where: { userId },
       _count: { communityKey: true },
     }),
+    prisma.spaceMember.findMany({
+      where: { userId, space: { archived: false } },
+      orderBy: { joinedAt: "asc" },
+      select: { space: { select: { key: true, name: true } } },
+    }),
   ]);
 
   const registered = new Set(myTickets.map((t) => t.eventId));
@@ -86,8 +92,16 @@ export async function GET(req: Request) {
     user?.email?.split("@")[0] ??
     "there";
 
-  const communities = communityGroups
-    .map((g) => ({ key: g.communityKey, posts: g._count.communityKey }))
+  // Spaces the user has joined, with how many posts they've made in each.
+  const postsByKey = new Map(
+    communityGroups.map((g) => [g.communityKey, g._count.communityKey])
+  );
+  const communities = joinedSpaces
+    .map(({ space }) => ({
+      key: space.key,
+      name: space.name,
+      posts: postsByKey.get(space.key) ?? 0,
+    }))
     .sort((a, b) => b.posts - a.posts);
 
   return jsonWithCors(req, {

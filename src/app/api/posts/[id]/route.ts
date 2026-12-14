@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { isActiveAdmin } from "@/lib/guard";
 import { prisma } from "@/lib/db";
 import { jsonWithCors, preflight } from "@/lib/cors";
 
@@ -17,9 +18,11 @@ export async function DELETE(
   }
   const { id } = await params;
   const post = await prisma.post.findUnique({ where: { id } });
-  if (!post || post.userId !== userId) {
+  const isAdmin = await isActiveAdmin(session.user.id);
+  if (!post || (post.userId !== userId && !isAdmin)) {
     return jsonWithCors(req, { error: "Not found" }, { status: 404 });
   }
+  // Its comments, votes and reports are deleted with it (cascade).
   await prisma.post.delete({ where: { id } });
   return jsonWithCors(req, { ok: true });
 }
